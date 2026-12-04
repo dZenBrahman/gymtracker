@@ -52,7 +52,11 @@ class Gym(App):
         root=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5)); n=self.inp('Название',e['name'] if e else ''); root.add_widget(n); im=Label(text=e['image'] if e and e['image'] else ''); root.add_widget(im); b=Button(text='Выбрать картинку',size_hint_y=None,height=dp(40)); b.bind(on_release=lambda *_:self.choose(im)); root.add_widget(b); sv=Button(text='Сохранить упражнение',size_hint_y=None,height=dp(42)); sv.bind(on_release=lambda *_:self.save_ex(cid,n.field.text,im.text,e)); root.add_widget(sv)
         if e:
             last=self.db.one('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC LIMIT 1',(e['id'],)); root.add_widget(Label(text='Последняя запись: '+(self.et(last) if last else 'нет'),size_hint_y=None,height=dp(32))); fs=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),self.inp('Подходы','3'),self.inp('Повторы','10')]; [root.add_widget(x) for x in fs]; se=Button(text='Сохранить запись',size_hint_y=None,height=dp(42)); se.bind(on_release=lambda *_:self.entry(e['id'],[x.field.text for x in fs])); root.add_widget(se); de=Button(text='Удалить упражнение',size_hint_y=None,height=dp(40)); de.bind(on_release=lambda *_:self.delete('упражнение',lambda:self.db.run('DELETE FROM exercises WHERE id=?',(e['id'],)))); root.add_widget(de)
-        return ScrollView(do_scroll_x=False,content=root)
+        # ScrollView принимает дочерний виджет через add_widget(); параметра
+        # content в Kivy нет.
+        scroll = ScrollView(do_scroll_x=False)
+        scroll.add_widget(root)
+        return scroll
     def save_ex(self,cid,name,img,e):
         if not name.strip(): return
         self.db.run('UPDATE exercises SET name=?,image=? WHERE id=?',(name.strip(),img if os.path.isfile(img) else None,e['id'])) if e else self.db.run('INSERT INTO exercises(category_id,name,image) VALUES(?,?,?)',(cid,name.strip(),img if os.path.isfile(img) else None)); self.refresh()

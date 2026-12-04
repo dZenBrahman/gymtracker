@@ -32,3 +32,8 @@ with tempfile.TemporaryDirectory() as folder:
     Clock.tick()
     assert scroll.scroll_x == 1
     print('TABLE_OK: 6 exercises, fixed columns, horizontal scrolling')
+
+# Regression check: Kivy ScrollView must receive its child via add_widget().
+form = app.exercise_form(cid)
+assert form.children and form.children[0].parent is form
+print('EXERCISE_FORM_OK: ScrollView child attached with add_widget')
