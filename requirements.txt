@@ -1,0 +1,6 @@
+# GUI and desktop runtime. SQLite is included in Python.
+Kivy==2.3.2
+
+# Android APK build tools (Linux).
+buildozer==1.6.0
+python-for-android==2026.5.9

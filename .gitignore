@@ -1,0 +1,58 @@
+# Python environments and bytecode
+gymvenv/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Python packaging and test caches
+build/
+dist/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Kivy / Buildozer / Android caches and generated packages
+.kivy/
+.buildozer/
+.buildozer-global/
+.gradle/
+android-sdk/
+android-ndk*/
+bin/
+*.apk
+*.aab
+*.apks
+*.keystore
+*.jks
+local.properties
+
+# Local databases, imported images and logs
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sqlite3-*
+*.log
+images/
+
+# Local configuration, credentials and editor files
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
