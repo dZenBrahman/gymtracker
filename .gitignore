@@ -22,6 +22,7 @@ htmlcov/
 .kivy/
 .buildozer/
 .buildozer-global/
+.build-tools/
 .gradle/
 android-sdk/
 android-ndk*/
