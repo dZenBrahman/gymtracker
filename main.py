@@ -95,20 +95,43 @@ class Gym(App):
         except ValueError:self.msg('Проверьте значения')
     def et(self,r): return f"{r['weight']} кг · {r['sets']} × {r['reps']}"
     def grid(self):
-        root=BoxLayout(orientation='vertical',padding=dp(7),spacing=dp(5)); cs=self.db.q('SELECT * FROM categories ORDER BY name'); sp=Spinner(text=cs[0]['name'] if cs else 'Нет категорий',values=[c['name'] for c in cs],size_hint_y=None,height=dp(42)); root.add_widget(sp); dates=BoxLayout(size_hint_y=None,height=dp(42)); st=self.inp('С',(date.today()-timedelta(days=30)).isoformat()); en=self.inp('По',date.today().isoformat()); dates.add_widget(st); dates.add_widget(en); root.add_widget(dates); checks=GridLayout(cols=2,size_hint_y=None); checks.bind(minimum_height=checks.setter('height')); ex_scroll=ScrollView(size_hint_y=None,height=dp(105),do_scroll_x=False); ex_scroll.add_widget(checks); root.add_widget(ex_scroll); out=GridLayout(cols=1,size_hint=(None,None),width=dp(700)); out.bind(minimum_height=out.setter('height')); sv=ScrollView(do_scroll_x=True,do_scroll_y=True,bar_width=dp(8),scroll_type=['content','bars']); sv.add_widget(out); root.add_widget(sv); apply=Button(text='Применить фильтр',size_hint_y=None,height=dp(44)); root.add_widget(apply)
-        def load(*_):
-            checks.clear_widgets(); checks.items=[]; cat=next((c for c in cs if c['name']==sp.text),None)
-            if cat:
-                for e in self.db.q('SELECT * FROM exercises WHERE category_id=? ORDER BY name',(cat['id'],)):
-                    cb=CheckBox(active=True,size_hint_x=None,width=dp(35)); checks.items.append((e,cb)); checks.add_widget(cb); checks.add_widget(Label(text=e['name'],size_hint_y=None,height=dp(32)))
-        sp.bind(text=load); load(); apply.bind(on_release=lambda *_:self.render(out,st.field.text,en.field.text,checks)); return root
+        root=BoxLayout(orientation='vertical',padding=dp(7),spacing=dp(5))
+        dates=BoxLayout(size_hint_y=None,height=dp(42))
+        st=self.inp('С',(date.today()-timedelta(days=30)).isoformat())
+        en=self.inp('По',date.today().isoformat())
+        dates.add_widget(st); dates.add_widget(en); root.add_widget(dates)
+        checks=BoxLayout(orientation='vertical',size_hint_y=None,spacing=dp(3))
+        checks.bind(minimum_height=checks.setter('height'))
+        checks.items=[]
+        for category in self.db.q('SELECT * FROM categories ORDER BY name'):
+            heading=Label(text=category['name'],bold=True,size_hint_y=None,height=dp(30))
+            checks.add_widget(heading)
+            for exercise in self.db.q('SELECT * FROM exercises WHERE category_id=? ORDER BY name',(category['id'],)):
+                row=BoxLayout(size_hint_y=None,height=dp(42),spacing=dp(5))
+                cb=CheckBox(active=True,size_hint_x=None,width=dp(42))
+                row.add_widget(cb)
+                label=Label(text=exercise['name'],halign='left',valign='middle')
+                label.bind(size=lambda w,size:setattr(w,'text_size',size))
+                row.add_widget(label); checks.add_widget(row)
+                checks.items.append((exercise,cb))
+        ex_scroll=ScrollView(size_hint_y=None,height=dp(180),do_scroll_x=False,bar_width=dp(6))
+        ex_scroll.add_widget(checks); root.add_widget(ex_scroll)
+        apply=Button(text='Применить фильтр',size_hint_y=None,height=dp(44))
+        root.add_widget(apply)
+        out=GridLayout(cols=1,size_hint=(None,None))
+        out.bind(minimum_height=out.setter('height'))
+        table_scroll=ScrollView(do_scroll_x=True,do_scroll_y=True,bar_width=dp(8),
+                                scroll_type=['content','bars'])
+        table_scroll.add_widget(out); root.add_widget(table_scroll)
+        apply.bind(on_release=lambda *_:self.render(out,st.field.text,en.field.text,checks))
+        return root
     def render(self,out,st,en,checks):
         selected=[e for e,cb in getattr(checks,'items',[]) if cb.active]
         out.clear_widgets()
         out.cols=len(selected)+1
-        out.col_default_width=dp(185)
+        out.col_default_width=dp(120)
         out.col_force_default=True
-        out.cols_minimum={0:dp(120)}
+        out.cols_minimum={i:dp(185) for i in range(1,len(selected)+1)}
         out.width=dp(120+185*len(selected))
         def cell(text,height,bold=False):
             label=Label(text=text,bold=bold,size_hint_y=None,height=height,
