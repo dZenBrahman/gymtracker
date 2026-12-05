@@ -38,7 +38,13 @@ class Gym(App):
         a=Button(text='+ Добавить упражнение',size_hint_y=None,height=dp(44)); a.bind(on_release=lambda *_:self.popup('Упражнение',self.exercise_form(c['id']))); root.add_widget(a)
         s=ScrollView(); l=GridLayout(cols=1,size_hint_y=None); l.bind(minimum_height=l.setter('height'))
         for e in self.db.q('SELECT * FROM exercises WHERE category_id=? ORDER BY name',(c['id'],)):
-            r=BoxLayout(size_hint_y=None,height=dp(48)); r.add_widget(Label(text=e['name'])); b=Button(text='Открыть',size_hint_x=None,width=dp(95)); b.bind(on_release=lambda _,e=e:self.popup('Упражнение',self.exercise_form(c['id'],e))); r.add_widget(b); l.add_widget(r)
+            r=BoxLayout(size_hint_y=None,height=dp(62),spacing=dp(6))
+            if e['image'] and os.path.exists(e['image']):
+                r.add_widget(Image(source=e['image'],size_hint_x=None,width=dp(54),allow_stretch=True,keep_ratio=True))
+            else:
+                r.add_widget(Label(text='📷',size_hint_x=None,width=dp(54),font_size='24sp'))
+            r.add_widget(Label(text=e['name'],halign='left'))
+            b=Button(text='Открыть',size_hint_x=None,width=dp(95)); b.bind(on_release=lambda _,e=e:self.popup('Упражнение',self.exercise_form(c['id'],e))); r.add_widget(b); l.add_widget(r)
         s.add_widget(l); root.add_widget(s); return root
     def inp(self,label,val=''):
         r=BoxLayout(size_hint_y=None,height=dp(42)); r.add_widget(Label(text=label,size_hint_x=.38)); x=TextInput(text=val,multiline=False); r.add_widget(x); r.field=x; return r
@@ -49,9 +55,33 @@ class Gym(App):
         try: self.db.run('UPDATE categories SET name=?,image=? WHERE id=?',(name.strip(),img if os.path.isfile(img) else None,c['id'])) if c else self.db.run('INSERT INTO categories(name,image) VALUES(?,?)',(name.strip(),img if os.path.isfile(img) else None)); self.refresh()
         except sqlite3.IntegrityError:self.msg('Такое название уже есть')
     def exercise_form(self,cid,e=None):
-        root=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5)); n=self.inp('Название',e['name'] if e else ''); root.add_widget(n); im=Label(text=e['image'] if e and e['image'] else ''); root.add_widget(im); b=Button(text='Выбрать картинку',size_hint_y=None,height=dp(40)); b.bind(on_release=lambda *_:self.choose(im)); root.add_widget(b); sv=Button(text='Сохранить упражнение',size_hint_y=None,height=dp(42)); sv.bind(on_release=lambda *_:self.save_ex(cid,n.field.text,im.text,e)); root.add_widget(sv)
+        root=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5))
+        toolbar=BoxLayout(size_hint_y=None,height=dp(38))
+        toolbar.add_widget(Label(text='Упражнение',bold=True))
+        close=Button(text='✕',size_hint_x=None,width=dp(42))
+        close.bind(on_release=lambda *_:self.close_modal())
+        toolbar.add_widget(close); root.add_widget(toolbar)
+        n=self.inp('Название',e['name'] if e else ''); root.add_widget(n)
+        image_path=e['image'] if e and e['image'] else ''
+        im=Label(text=image_path,opacity=0,size_hint_y=None,height=dp(1))
+        root.add_widget(im)
+        preview=Image(source=image_path if image_path and os.path.exists(image_path) else '',size_hint_y=None,height=dp(120),allow_stretch=True,keep_ratio=True)
+        root.add_widget(preview)
+        b=Button(text='Выбрать картинку',size_hint_y=None,height=dp(40)); b.bind(on_release=lambda *_:self.choose(im,preview)); root.add_widget(b)
+        sv=Button(text='Сохранить упражнение',size_hint_y=None,height=dp(42)); sv.bind(on_release=lambda *_:self.save_ex(cid,n.field.text,im.text,e)); root.add_widget(sv)
         if e:
-            last=self.db.one('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC LIMIT 1',(e['id'],)); root.add_widget(Label(text='Последняя запись: '+(self.et(last) if last else 'нет'),size_hint_y=None,height=dp(32))); fs=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),self.inp('Подходы','3'),self.inp('Повторы','10')]; [root.add_widget(x) for x in fs]; se=Button(text='Сохранить запись',size_hint_y=None,height=dp(42)); se.bind(on_release=lambda *_:self.entry(e['id'],[x.field.text for x in fs])); root.add_widget(se); de=Button(text='Удалить упражнение',size_hint_y=None,height=dp(40)); de.bind(on_release=lambda *_:self.delete('упражнение',lambda:self.db.run('DELETE FROM exercises WHERE id=?',(e['id'],)))); root.add_widget(de)
+            last=self.db.one('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC LIMIT 1',(e['id'],)); root.add_widget(Label(text='Последняя запись: '+(self.et(last) if last else 'нет'),size_hint_y=None,height=dp(32))); fs=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),self.inp('Подходы','3'),self.inp('Повторы','10')]; [root.add_widget(x) for x in fs]; se=Button(text='Сохранить запись',size_hint_y=None,height=dp(42)); se.bind(on_release=lambda *_:self.entry(e['id'],[x.field.text for x in fs])); root.add_widget(se)
+            records_box=BoxLayout(orientation='vertical',spacing=dp(3),size_hint_y=None)
+            records_box.bind(minimum_height=records_box.setter('height'))
+            root.add_widget(Label(text='Сохранённые записи',bold=True,size_hint_y=None,height=dp(30)))
+            for record in self.db.q('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC',(e['id'],)):
+                row=BoxLayout(size_hint_y=None,height=dp(42),spacing=dp(4))
+                row.add_widget(Label(text=f"{record['workout_date']}  {self.et(record)}",halign='left'))
+                remove=Button(text='✕',size_hint_x=None,width=dp(44))
+                remove.bind(on_release=lambda _,r=record,container=records_box:self.confirm_delete_entry(r['id'],container))
+                row.add_widget(remove); records_box.add_widget(row)
+            root.add_widget(records_box)
+            de=Button(text='Удалить упражнение',size_hint_y=None,height=dp(40)); de.bind(on_release=lambda *_:self.delete('упражнение',lambda:self.db.run('DELETE FROM exercises WHERE id=?',(e['id'],)))); root.add_widget(de)
         # ScrollView принимает дочерний виджет через add_widget(); параметра
         # content в Kivy нет.
         scroll = ScrollView(do_scroll_x=False)
@@ -100,12 +130,31 @@ class Gym(App):
         if out.parent:
             out.parent.scroll_x=0
             out.parent.scroll_y=1
-    def choose(self,label):
-        f=FileChooserListView(filters=['*.png','*.jpg','*.jpeg','*.webp']); p=Popup(title='Картинка',content=f,size_hint=(.95,.9)); f.bind(on_submit=lambda _,s,__ : self.copy(s,label,p)); p.open()
-    def copy(self,s,label,p):
-        if s: os.makedirs(os.path.join(self.user_data_dir,'images'),exist_ok=True); d=os.path.join(self.user_data_dir,'images',os.path.basename(s[0])); shutil.copy2(s[0],d); label.text=d; p.dismiss()
-    def popup(self,title,w): Popup(title=title,content=w,size_hint=(.94,.9)).open()
+    def choose(self,label,preview=None):
+        f=FileChooserListView(filters=['*.png','*.jpg','*.jpeg','*.webp']); p=Popup(title='Картинка',content=f,size_hint=(.95,.9)); f.bind(on_submit=lambda _,s,__ : self.copy(s,label,p,preview)); p.open()
+    def copy(self,s,label,p,preview=None):
+        if s:
+            os.makedirs(os.path.join(self.user_data_dir,'images'),exist_ok=True); d=os.path.join(self.user_data_dir,'images',os.path.basename(s[0])); shutil.copy2(s[0],d); label.text=d
+            if preview is not None: preview.source=d; preview.reload()
+            p.dismiss()
+    def popup(self,title,w):
+        self.editor=Popup(title=title,content=w,size_hint=(.94,.9)); self.editor.open()
+    def close_modal(self):
+        if getattr(self,'editor',None): self.editor.dismiss(); self.editor=None
     def delete(self,what,fn):
         b=BoxLayout(orientation='vertical',padding=dp(10)); b.add_widget(Label(text='Удалить '+what+'?')); p=Popup(title='Подтвердить',content=b,size_hint=(.75,.3)); x=Button(text='Удалить',size_hint_y=None,height=dp(42)); x.bind(on_release=lambda *_:(p.dismiss(),fn(),self.refresh())); b.add_widget(x); p.open()
+    def confirm_delete_entry(self,entry_id,container):
+        box=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(8))
+        box.add_widget(Label(text='Удалить эту запись тренировки?'))
+        popup=Popup(title='Подтвердить удаление',content=box,size_hint=(.8,.3))
+        button=Button(text='Удалить',size_hint_y=None,height=dp(42))
+        def remove(_):
+            self.db.run('DELETE FROM entries WHERE id=?',(entry_id,))
+            popup.dismiss()
+            for child in list(container.children):
+                if child.children and any(getattr(item,'text','') == '✕' for item in child.children):
+                    container.remove_widget(child)
+                    break
+        button.bind(on_release=remove); box.add_widget(button); popup.open()
     def msg(self,t): Popup(title='Сообщение',content=Label(text=t),size_hint=(.75,.25)).open()
 if __name__=='__main__': Gym().run()
