@@ -1,5 +1,5 @@
 # Python environments and bytecode
-gymvenv/
+.gymvenv/
 .venv/
 venv/
 env/
@@ -33,6 +33,10 @@ bin/
 *.keystore
 *.jks
 local.properties
+main
+main.AppImage
+main.dist/
+main.installer-build/
 
 # Local databases, imported images and logs
 *.sqlite

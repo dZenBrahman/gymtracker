@@ -1,3 +1,39 @@
+python3 -m venv .gymvenv
+
+Если требуется определенная версия python
+python3.12 -m venv .gymvenv
+source .gymvenv/bin/activate
+
+deactivate
+
+Для андроид - подготовительные
+pip install kivy
+pip install buildozer
+pip install python-for-android
+
+Доп пакты для buildozer
+sudo apt install -y openjdk-17-jdk zlib1g-dev libffi-dev libssl-dev
+
+Для компиляции нужна nuitka
+pip install nuitka
+
+Компиляция для тестирования
+python -m nuitka --mode=standalone --product-name=MyGym --product-version=0.10 --company-name=Vanhohenheim --linux-create-installer main.py
+
+Компиляция в продакшен
+python -m nuitka --mode=onefile --product-name=MyGym --product-version=0.10 --company-name=Vanhohenheim --output-filename=main main.py
+
+Доп пакты для nuitka
+sudo apt install patchelf
+
+После компиляции в режиме standalone запуск приложения:
+cd main.dist
+./main.bin
+
+После компиляции в режиме onefile запуск приложения:
+./main
+
+
 Предложи вариат программы на python для внесения и просмотра данных по тренировкам в тренажерном зале.
 План следующий:
 1. Должна быть возможность создать категорию упражнений с названием категории и возможностью загрузить картинку (например Руки или Плечи).
