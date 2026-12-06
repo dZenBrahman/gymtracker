@@ -5,13 +5,13 @@ package.domain = org.example
 version = 0.1.0
 source.dir = .
 source.include_exts = py,png,jpg,jpeg,webp,kv
-source.exclude_dirs = gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__
-requirements = python3==3.12.16,hostpython3==3.12.16,kivy==2.3.1,openssl,sqlite3,pyjnius,android
+source.exclude_dirs = gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__,main.onefile-build,main.dist,main.build,main.installer-build
+requirements = python3==3.11.16,hostpython3==3.11.16,kivy==2.3.1,openssl,sqlite3,pyjnius,android
 orientation = portrait
 fullscreen = 0
 android.api = 36
-android.minapi = 24
-android.ndk_api = 24
+android.minapi = 28
+android.ndk_api = 28
 android.archs = arm64-v8a,armeabi-v7a
 android.allow_backup = True
 android.sdk_path = /home/vanhohenheim/.buildozer/android/platform/android-sdk
@@ -19,7 +19,7 @@ android.sdk_path = /home/vanhohenheim/.buildozer/android/platform/android-sdk
 # requests build-tools;38.0.0rc1, which sdkmanager does not publish.
 android.build_tools_version = 36.1.0
 android.accept_sdk_license = True
-p4a.branch = master
+p4a.branch = v2024.01.21
 [buildozer]
 log_level = 2
 warn_on_root = 0
