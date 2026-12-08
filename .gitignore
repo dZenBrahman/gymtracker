@@ -53,6 +53,7 @@ images/
 !.env.example
 .aws/
 .codex/
+.claude/
 .agents/
 .idea/
 .vscode/
@@ -61,3 +62,23 @@ images/
 *~
 .DS_Store
 Thumbs.db
+
+# Codex Autopilot Kit local backups
+.codex-autopilot-backups/
+.claude/observability/
+.claude/.hm-iter-receipts/
+.claude/loop-specs/
+.claude/memory/semantic/
+.claude/memory/episodic/
+.claude/memory/profile/
+work-docs/loop-context/
+.claude/.hm-session-uuid
+.claude/.hm-render-manifest.jsonl
+.claude/.hm-sessions.json
+work-docs/p5-batch-state.yaml
+.claude/.hm-spec-need-*
+.claude/.hm-autopilot*
+.claude/.hm-review-run-*
+.claude/.hm-task-*
+.claude/.hm-copy-pending-*
+.claude/memory/*.lock
