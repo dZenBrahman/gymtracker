@@ -5,7 +5,7 @@ package.domain = org.example
 version = 0.1.0
 source.dir = .
 source.include_exts = py,png,jpg,jpeg,webp,kv
-source.exclude_dirs = gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__,main.onefile-build,main.dist,main.build,main.installer-build
+source.exclude_dirs = .gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__,main.onefile-build,main.dist,main.build,main.installer-build,.git,.gitignore,.claude,.codex,.agents,AGENTS.md,AUTOPILOT-GOAL.md,CLAUDE.md
 requirements = python3==3.11.16,hostpython3==3.11.16,kivy==2.3.1,openssl,sqlite3,pyjnius,android,filetype
 orientation = portrait
 fullscreen = 0
