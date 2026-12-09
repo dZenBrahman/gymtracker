@@ -1,10 +1,12 @@
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.resources import resource_find
 from kivy.uix.button import Button
 from kivy.uix.image import Image
@@ -80,4 +82,24 @@ with TemporaryDirectory() as folder:
     assert 'Bench press' in names and 'Press' not in names
     assert app.db.one('SELECT name FROM exercises')['name'] == 'Bench press'
 
-print('MOBILE_NAVIGATION_OK: vertical list, inline category, and exercise back/save')
+    press(screen, 'Сетка')
+    assert app.editor.title == 'Сетка'
+    press(app.editor, '←')
+    assert app.editor is None and app.selected_category_id == cid
+
+    press(screen, 'Открыть')
+    editor = app.editor
+    with patch('main.Clock') as clock:
+        press(editor, 'Сохранить запись')
+    assert app.db.one('SELECT COUNT(*) AS count FROM entries')['count'] == 1
+    assert any(getattr(w, 'text', None) == 'Последняя запись: нет' for w in editor.walk())
+    notice = next(w for w in Window.children if getattr(getattr(w, 'content', None), 'text', None) == 'Запись сохранена')
+    finish, delay = clock.schedule_once.call_args.args
+    assert delay == 3
+    finish(delay)
+    assert notice not in Window.children and app.editor is editor
+    assert any(getattr(w, 'text', '').endswith('  0.0 кг · 3 × 10') for w in editor.walk())
+    assert any(getattr(w, 'text', None) == 'Последняя запись: 0.0 кг · 3 × 10' for w in editor.walk())
+    press(editor, '←')
+
+print('MOBILE_NAVIGATION_OK: category layout, exercise back/save, grid back, and timed record refresh')

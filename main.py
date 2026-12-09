@@ -1,7 +1,11 @@
 import os, shutil, sqlite3
 from datetime import date, timedelta
+from uuid import uuid4
 from kivy.app import App
+from kivy.clock import Clock
+from kivy.logger import Logger
 from kivy.metrics import dp
+from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.filechooser import FileChooserListView
@@ -22,6 +26,8 @@ class DB:
     def run(self,s,a=()): r=self.c.execute(s,a); self.c.commit(); return r.lastrowid
 
 class Gym(App):
+    IMAGE_REQUEST = 701
+
     def build(self):
         self.db=DB(os.path.join(self.user_data_dir,'gym.sqlite3'))
         self.selected_category_id=None
@@ -33,6 +39,10 @@ class Gym(App):
         root.add_widget(scroll)
         self.refresh()
         return root
+
+    def on_pause(self):
+        return platform == 'android'
+
     def refresh(self):
         content=self.category_list
         content.clear_widgets()
@@ -93,11 +103,7 @@ class Gym(App):
         self.refresh()
     def exercise_form(self,cid,e=None):
         view=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5))
-        toolbar=BoxLayout(size_hint_y=None,height=dp(44),spacing=dp(6))
-        close=Button(text='←',size_hint_x=None,width=dp(52),font_size='24sp')
-        close.bind(on_release=lambda *_:self.close_modal())
-        toolbar.add_widget(close)
-        view.add_widget(toolbar)
+        view.add_widget(self.back_toolbar())
         root=BoxLayout(orientation='vertical',spacing=dp(5),size_hint_y=None)
         root.bind(minimum_height=root.setter('height'))
         n=self.inp('Название',e['name'] if e else ''); root.add_widget(n)
@@ -109,17 +115,23 @@ class Gym(App):
         b=Button(text='Выбрать картинку',size_hint_y=None,height=dp(40)); b.bind(on_release=lambda *_:self.choose(im,preview)); root.add_widget(b)
         sv=Button(text='Сохранить упражнение',size_hint_y=None,height=dp(42)); sv.bind(on_release=lambda *_:self.save_ex(cid,n.field.text,im.text,e)); root.add_widget(sv)
         if e:
-            last=self.db.one('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC LIMIT 1',(e['id'],)); root.add_widget(Label(text='Последняя запись: '+(self.et(last) if last else 'нет'),size_hint_y=None,height=dp(32))); fs=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),self.inp('Подходы','3'),self.inp('Повторы','10')]; [root.add_widget(x) for x in fs]; se=Button(text='Сохранить запись',size_hint_y=None,height=dp(42)); se.bind(on_release=lambda *_:self.entry(e['id'],[x.field.text for x in fs])); root.add_widget(se)
+            last=Label(size_hint_y=None,height=dp(32))
+            root.add_widget(last)
+            fields=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),
+                    self.inp('Подходы','3'),self.inp('Повторы','10')]
+            for field in fields:
+                root.add_widget(field)
             records_box=BoxLayout(orientation='vertical',spacing=dp(3),size_hint_y=None)
             records_box.bind(minimum_height=records_box.setter('height'))
+            def refresh_records():
+                self.refresh_entries(e['id'], records_box, last, refresh_records)
+
+            save_record=Button(text='Сохранить запись',size_hint_y=None,height=dp(42))
+            save_record.bind(on_release=lambda *_:self.entry(e['id'],[field.field.text for field in fields],refresh_records))
+            root.add_widget(save_record)
             root.add_widget(Label(text='Сохранённые записи',bold=True,size_hint_y=None,height=dp(30)))
-            for record in self.db.q('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC',(e['id'],)):
-                row=BoxLayout(size_hint_y=None,height=dp(42),spacing=dp(4))
-                row.add_widget(Label(text=f"{record['workout_date']}  {self.et(record)}",halign='left'))
-                remove=Button(text='✕',size_hint_x=None,width=dp(44))
-                remove.bind(on_release=lambda _,r=record,container=records_box:self.confirm_delete_entry(r['id'],container))
-                row.add_widget(remove); records_box.add_widget(row)
             root.add_widget(records_box)
+            refresh_records()
             de=Button(text='Удалить упражнение',size_hint_y=None,height=dp(40)); de.bind(on_release=lambda *_:self.delete('упражнение',lambda:self.db.run('DELETE FROM exercises WHERE id=?',(e['id'],)))); root.add_widget(de)
         # ScrollView принимает дочерний виджет через add_widget(); параметра
         # content в Kivy нет.
@@ -137,12 +149,37 @@ class Gym(App):
         self.close_modal()
         self.selected_category_id=cid
         self.refresh()
-    def entry(self,eid,v):
-        try: date.fromisoformat(v[0]); self.db.run('INSERT INTO entries(exercise_id,workout_date,weight,sets,reps) VALUES(?,?,?,?,?)',(eid,v[0],float(v[1]),int(v[2]),int(v[3]))); self.msg('Запись сохранена')
-        except ValueError:self.msg('Проверьте значения')
+    def refresh_entries(self, eid, records_box, last, refresh):
+        records=self.db.q('SELECT * FROM entries WHERE exercise_id=? ORDER BY workout_date DESC,id DESC',(eid,))
+        last.text='Последняя запись: '+(self.et(records[0]) if records else 'нет')
+        records_box.clear_widgets()
+        for record in records:
+            row=BoxLayout(size_hint_y=None,height=dp(42),spacing=dp(4))
+            row.add_widget(Label(text=f"{record['workout_date']}  {self.et(record)}",halign='left'))
+            remove=Button(text='✕',size_hint_x=None,width=dp(44))
+            remove.bind(on_release=lambda _,record_id=record['id']:self.confirm_delete_entry(record_id,refresh))
+            row.add_widget(remove)
+            records_box.add_widget(row)
+
+    def entry(self, eid, values, refresh):
+        try:
+            day, weight, sets, reps=values
+            parameters=(eid,date.fromisoformat(day).isoformat(),float(weight),int(sets),int(reps))
+        except ValueError:
+            self.msg('Проверьте значения')
+            return
+        self.db.run('INSERT INTO entries(exercise_id,workout_date,weight,sets,reps) VALUES(?,?,?,?,?)',parameters)
+        notice=self.msg('Запись сохранена', auto_dismiss=False)
+
+        def finish(_dt):
+            notice.dismiss(animation=False)
+            refresh()
+
+        Clock.schedule_once(finish, 3)
     def et(self,r): return f"{r['weight']} кг · {r['sets']} × {r['reps']}"
     def grid(self):
         root=BoxLayout(orientation='vertical',padding=dp(7),spacing=dp(5))
+        root.add_widget(self.back_toolbar())
         dates=BoxLayout(size_hint_y=None,height=dp(42))
         st=self.inp('С',(date.today()-timedelta(days=30)).isoformat())
         en=self.inp('По',date.today().isoformat())
@@ -201,19 +238,125 @@ class Gym(App):
             out.parent.scroll_x=0
             out.parent.scroll_y=1
     def choose(self,label,preview=None):
+        if platform == 'android':
+            self.choose_android(label,preview)
+            return
         f=FileChooserListView(filters=['*.png','*.jpg','*.jpeg','*.webp']); p=Popup(title='Картинка',content=f,size_hint=(.95,.9)); f.bind(on_submit=lambda _,s,__ : self.copy(s,label,p,preview)); p.open()
+
+    def choose_android(self, label, preview):
+        from android import activity
+        from android.config import ACTIVITY_CLASS_NAME
+        from android.runnable import Runnable
+        from jnius import autoclass
+
+        if getattr(self, '_image_picker_pending', False):
+            return
+
+        current_activity = autoclass(ACTIVITY_CLASS_NAME).mActivity
+        Intent = autoclass('android.content.Intent')
+        result_ok = autoclass('android.app.Activity').RESULT_OK
+        editor = self.editor
+
+        def finish(result, data):
+            activity.unbind(on_activity_result=on_result)
+            self._image_picker_pending = False
+            if self.editor is not editor:
+                return
+            if result is None:
+                self.msg('Не удалось открыть выбор картинки')
+                return
+            if result != result_ok or data is None:
+                return
+            try:
+                uri = data.getData()
+                if uri is None:
+                    raise OSError('The picker returned no image URI')
+                resolver = current_activity.getContentResolver()
+                path = self.import_android_image(resolver, uri)
+            except (ValueError, OSError):
+                Logger.exception('Image picker: Could not import the selected image')
+                self.msg('Не удалось открыть картинку. Выберите PNG, JPEG или WebP.')
+            except Exception:
+                Logger.exception('Image picker: Could not read the selected URI')
+                self.msg('Не удалось прочитать выбранную картинку')
+            else:
+                self.set_image(path, label, preview)
+
+        def on_result(request_code, result, data):
+            if request_code == self.IMAGE_REQUEST:
+                # Unbind after Android has finished dispatching the result.
+                Clock.schedule_once(lambda _dt: finish(result, data))
+
+        def launch():
+            try:
+                intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.setType('image/*')
+                current_activity.startActivityForResult(intent, self.IMAGE_REQUEST)
+            except Exception:
+                Logger.exception('Image picker: Could not open the Android file picker')
+                Clock.schedule_once(lambda _dt: finish(None, None))
+
+        activity.bind(on_activity_result=on_result)
+        self._image_picker_pending = True
+        Runnable(launch)()
+
+    def import_android_image(self, resolver, uri):
+        import filetype
+
+        descriptor = resolver.openFileDescriptor(uri, 'r')
+        if descriptor is None:
+            raise OSError('The content provider returned no file descriptor')
+        try:
+            with os.fdopen(os.dup(descriptor.getFd()), 'rb') as source:
+                header = source.read(512)
+                kind = filetype.guess(header)
+                if kind is None or kind.extension not in {'png', 'jpg', 'webp'}:
+                    raise ValueError('Unsupported image format')
+
+                directory = os.path.join(self.user_data_dir, 'images')
+                os.makedirs(directory, exist_ok=True)
+                path = os.path.join(directory, f'{uuid4().hex}.{kind.extension}')
+                try:
+                    with open(path, 'wb') as destination:
+                        destination.write(header)
+                        shutil.copyfileobj(source, destination)
+                except OSError:
+                    if os.path.exists(path):
+                        os.unlink(path)
+                    raise
+        finally:
+            descriptor.close()
+        return path
+
     def copy(self,s,label,p,preview=None):
         if s:
-            os.makedirs(os.path.join(self.user_data_dir,'images'),exist_ok=True); d=os.path.join(self.user_data_dir,'images',os.path.basename(s[0])); shutil.copy2(s[0],d); label.text=d
-            if preview is not None: preview.source=d; preview.reload()
+            directory = os.path.join(self.user_data_dir, 'images')
+            os.makedirs(directory, exist_ok=True)
+            path = os.path.join(directory, os.path.basename(s[0]))
+            shutil.copy2(s[0], path)
+            self.set_image(path, label, preview)
             p.dismiss()
+
+    def set_image(self, path, label, preview):
+        label.text = path
+        if preview is not None:
+            preview.source = path
+            preview.reload()
     def popup(self,title,w):
         self.editor=Popup(title=title,content=w,size_hint=(.94,.9)); self.editor.open()
     def close_modal(self):
         if getattr(self,'editor',None): self.editor.dismiss(); self.editor=None
     def delete(self,what,fn):
         b=BoxLayout(orientation='vertical',padding=dp(10)); b.add_widget(Label(text='Удалить '+what+'?')); p=Popup(title='Подтвердить',content=b,size_hint=(.75,.3)); x=Button(text='Удалить',size_hint_y=None,height=dp(42)); x.bind(on_release=lambda *_:(p.dismiss(),fn(),self.refresh())); b.add_widget(x); p.open()
-    def confirm_delete_entry(self,entry_id,container):
+    def back_toolbar(self):
+        toolbar=BoxLayout(size_hint_y=None,height=dp(44))
+        back=Button(text='←',size_hint_x=None,width=dp(52),font_size='24sp')
+        back.bind(on_release=lambda *_:self.close_modal())
+        toolbar.add_widget(back)
+        return toolbar
+
+    def confirm_delete_entry(self,entry_id,refresh):
         box=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(8))
         box.add_widget(Label(text='Удалить эту запись тренировки?'))
         popup=Popup(title='Подтвердить удаление',content=box,size_hint=(.8,.3))
@@ -221,10 +364,10 @@ class Gym(App):
         def remove(_):
             self.db.run('DELETE FROM entries WHERE id=?',(entry_id,))
             popup.dismiss()
-            for child in list(container.children):
-                if child.children and any(getattr(item,'text','') == '✕' for item in child.children):
-                    container.remove_widget(child)
-                    break
+            refresh()
         button.bind(on_release=remove); box.add_widget(button); popup.open()
-    def msg(self,t): Popup(title='Сообщение',content=Label(text=t),size_hint=(.75,.25)).open()
+    def msg(self,text,auto_dismiss=True):
+        popup=Popup(title='Сообщение',content=Label(text=text),size_hint=(.75,.25),auto_dismiss=auto_dismiss)
+        popup.open()
+        return popup
 if __name__=='__main__': Gym().run()
