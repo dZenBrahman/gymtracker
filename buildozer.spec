@@ -2,7 +2,7 @@
 title = Gym Tracker
 package.name = gymtracker
 package.domain = org.example
-version = 0.1.0
+version = 0.2.5
 source.dir = .
 source.include_exts = py,png,jpg,jpeg,webp,kv
 source.exclude_dirs = .gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__,main.onefile-build,main.dist,main.build,main.installer-build,.git,.gitignore,.claude,.codex,.agents,AGENTS.md,AUTOPILOT-GOAL.md,CLAUDE.md
