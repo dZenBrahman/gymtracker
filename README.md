@@ -65,6 +65,10 @@ sudo apt install -y openjdk-17-jdk zlib1g-dev libffi-dev libssl-dev
     ```bash
     buildozer android clean
     ```
+6.  Полный сброс кэша:
+    ```bash
+     buildozer appclean
+    ```
 
 ### 3.1. Отладка на телефоне
 
