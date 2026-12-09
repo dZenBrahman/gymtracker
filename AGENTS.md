@@ -34,11 +34,11 @@ directly and follow the embedded procedure.
 
 ## Output Language
 
-> **Output language.** Respond to the user in **en**
-> (en→English, ko→Korean, ja→Japanese, others→English fallback) on **every turn** —
+> **Output language.** Respond to the user in **ru**
+> (ru→Russian, en→English, ko→Korean, ja→Japanese, others→English fallback) on **every turn** —
 > the live chat output and the start/end summary banners, not only the onboarding
 > interview. Code, identifiers, file paths, and the persisted deliverable documents
-> (PLAN / RESEARCH / REVIEW / SPEC) stay in **English**.
+> (PLAN / RESEARCH / REVIEW / SPEC) stay in **Russian**.
 <!-- @hm:output_language -->
 
 
