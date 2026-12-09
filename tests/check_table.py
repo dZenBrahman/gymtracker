@@ -35,5 +35,6 @@ with tempfile.TemporaryDirectory() as folder:
 
 # Regression check: Kivy ScrollView must receive its child via add_widget().
 form = app.exercise_form(cid)
-assert form.children and form.children[0].parent is form
+form_scroll = next(child for child in form.children if isinstance(child, ScrollView))
+assert form_scroll.children and form_scroll.children[0].parent is form_scroll
 print('EXERCISE_FORM_OK: ScrollView child attached with add_widget')

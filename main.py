@@ -10,8 +10,6 @@ from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
-from kivy.uix.spinner import Spinner
-from kivy.uix.tabbedpanel import TabbedPanel, TabbedPanelItem
 from kivy.uix.textinput import TextInput
 from kivy.uix.checkbox import CheckBox
 
@@ -25,18 +23,48 @@ class DB:
 
 class Gym(App):
     def build(self):
-        self.db=DB(os.path.join(self.user_data_dir,'gym.sqlite3')); self.tabs=TabbedPanel(do_default_tab=False,tab_width=dp(125)); self.refresh(); return self.tabs
-    def tab(self,t,w): x=TabbedPanelItem(text=t); x.add_widget(w); return x
+        self.db=DB(os.path.join(self.user_data_dir,'gym.sqlite3'))
+        self.selected_category_id=None
+        root=BoxLayout(orientation='vertical',padding=dp(8),spacing=dp(6))
+        scroll=ScrollView(do_scroll_x=False)
+        self.category_list=BoxLayout(orientation='vertical',size_hint_y=None,spacing=dp(6))
+        self.category_list.bind(minimum_height=self.category_list.setter('height'))
+        scroll.add_widget(self.category_list)
+        root.add_widget(scroll)
+        self.refresh()
+        return root
     def refresh(self):
-        self.tabs.clear_tabs(); cs=self.db.q('SELECT * FROM categories ORDER BY name')
-        for c in cs: self.tabs.add_widget(self.tab(c['name'],self.category(c)))
-        self.tabs.add_widget(self.tab('+ Категория',self.category_form()))
-        self.tabs.add_widget(self.tab('Сетка',self.grid()))
+        content=self.category_list
+        content.clear_widgets()
+        for c in self.db.q('SELECT * FROM categories ORDER BY name'):
+            selected=c['id']==self.selected_category_id
+            button=Button(text=('›  ' if selected else '')+c['name'],size_hint_y=None,height=dp(48),halign='left')
+            button.bind(on_release=lambda _,category_id=c['id']:self.select_category(category_id))
+            content.add_widget(button)
+            if selected:
+                content.add_widget(self.category(c))
+        add=Button(text='+ Категория',size_hint_y=None,height=dp(48))
+        add.bind(on_release=lambda *_:self.popup('Категория',self.category_form()))
+        content.add_widget(add)
+        grid=Button(text='Сетка',size_hint_y=None,height=dp(48))
+        grid.bind(on_release=lambda *_:self.popup('Сетка',self.grid()))
+        content.add_widget(grid)
+    def select_category(self,category_id):
+        self.selected_category_id=category_id
+        self.refresh()
     def category(self,c):
-        root=BoxLayout(orientation='vertical',padding=dp(8),spacing=dp(6)); h=BoxLayout(size_hint_y=None,height=dp(46)); h.add_widget(Label(text=c['name'],font_size='20sp')); b=Button(text='Изменить',size_hint_x=None,width=dp(100)); b.bind(on_release=lambda *_:self.popup('Категория',self.category_form(c))); h.add_widget(b); d=Button(text='Удалить',size_hint_x=None,width=dp(95)); d.bind(on_release=lambda *_:self.delete('категорию',lambda:self.db.run('DELETE FROM categories WHERE id=?',(c['id'],)))); h.add_widget(d); root.add_widget(h)
+        root=BoxLayout(orientation='vertical',padding=[dp(22),dp(8),dp(8),dp(8)],spacing=dp(6),size_hint_y=None)
+        root.bind(minimum_height=root.setter('height'))
+        actions=BoxLayout(size_hint_y=None,height=dp(46),spacing=dp(6))
+        edit=Button(text='Изменить')
+        edit.bind(on_release=lambda *_:self.popup('Категория',self.category_form(c)))
+        remove=Button(text='Удалить')
+        remove.bind(on_release=lambda *_:self.delete('категорию',lambda:self.db.run('DELETE FROM categories WHERE id=?',(c['id'],))))
+        actions.add_widget(edit)
+        actions.add_widget(remove)
+        root.add_widget(actions)
         if c['image'] and os.path.exists(c['image']): root.add_widget(Image(source=c['image'],size_hint_y=None,height=dp(100)))
         a=Button(text='+ Добавить упражнение',size_hint_y=None,height=dp(44)); a.bind(on_release=lambda *_:self.popup('Упражнение',self.exercise_form(c['id']))); root.add_widget(a)
-        s=ScrollView(); l=GridLayout(cols=1,size_hint_y=None); l.bind(minimum_height=l.setter('height'))
         for e in self.db.q('SELECT * FROM exercises WHERE category_id=? ORDER BY name',(c['id'],)):
             r=BoxLayout(size_hint_y=None,height=dp(62),spacing=dp(6))
             if e['image'] and os.path.exists(e['image']):
@@ -44,23 +72,34 @@ class Gym(App):
             else:
                 r.add_widget(Label(text='📷',size_hint_x=None,width=dp(54),font_size='24sp'))
             r.add_widget(Label(text=e['name'],halign='left'))
-            b=Button(text='Открыть',size_hint_x=None,width=dp(95)); b.bind(on_release=lambda _,e=e:self.popup('Упражнение',self.exercise_form(c['id'],e))); r.add_widget(b); l.add_widget(r)
-        s.add_widget(l); root.add_widget(s); return root
+            b=Button(text='Открыть',size_hint_x=None,width=dp(95)); b.bind(on_release=lambda _,e=e:self.popup('Упражнение',self.exercise_form(c['id'],e))); r.add_widget(b); root.add_widget(r)
+        return root
     def inp(self,label,val=''):
         r=BoxLayout(size_hint_y=None,height=dp(42)); r.add_widget(Label(text=label,size_hint_x=.38)); x=TextInput(text=val,multiline=False); r.add_widget(x); r.field=x; return r
     def category_form(self,c=None):
         root=BoxLayout(orientation='vertical',padding=dp(12),spacing=dp(6)); n=self.inp('Название',c['name'] if c else ''); root.add_widget(n); im=Label(text=c['image'] if c and c['image'] else ''); root.add_widget(im); b=Button(text='Выбрать картинку',size_hint_y=None,height=dp(42)); b.bind(on_release=lambda *_:self.choose(im)); root.add_widget(b); save=Button(text='Сохранить',size_hint_y=None,height=dp(45)); save.bind(on_release=lambda *_:self.save_cat(n.field.text,im.text,c)); root.add_widget(save); return root
     def save_cat(self,name,img,c):
         if not name.strip(): return
-        try: self.db.run('UPDATE categories SET name=?,image=? WHERE id=?',(name.strip(),img if os.path.isfile(img) else None,c['id'])) if c else self.db.run('INSERT INTO categories(name,image) VALUES(?,?)',(name.strip(),img if os.path.isfile(img) else None)); self.refresh()
-        except sqlite3.IntegrityError:self.msg('Такое название уже есть')
+        image=img if os.path.isfile(img) else None
+        try:
+            if c:
+                self.db.run('UPDATE categories SET name=?,image=? WHERE id=?',(name.strip(),image,c['id']))
+            else:
+                self.db.run('INSERT INTO categories(name,image) VALUES(?,?)',(name.strip(),image))
+        except sqlite3.IntegrityError:
+            self.msg('Такое название уже есть')
+            return
+        self.close_modal()
+        self.refresh()
     def exercise_form(self,cid,e=None):
-        root=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5))
-        toolbar=BoxLayout(size_hint_y=None,height=dp(38))
-        toolbar.add_widget(Label(text='Упражнение',bold=True))
-        close=Button(text='✕',size_hint_x=None,width=dp(42))
+        view=BoxLayout(orientation='vertical',padding=dp(10),spacing=dp(5))
+        toolbar=BoxLayout(size_hint_y=None,height=dp(44),spacing=dp(6))
+        close=Button(text='←',size_hint_x=None,width=dp(52),font_size='24sp')
         close.bind(on_release=lambda *_:self.close_modal())
-        toolbar.add_widget(close); root.add_widget(toolbar)
+        toolbar.add_widget(close)
+        view.add_widget(toolbar)
+        root=BoxLayout(orientation='vertical',spacing=dp(5),size_hint_y=None)
+        root.bind(minimum_height=root.setter('height'))
         n=self.inp('Название',e['name'] if e else ''); root.add_widget(n)
         image_path=e['image'] if e and e['image'] else ''
         im=Label(text=image_path,opacity=0,size_hint_y=None,height=dp(1))
@@ -86,10 +125,18 @@ class Gym(App):
         # content в Kivy нет.
         scroll = ScrollView(do_scroll_x=False)
         scroll.add_widget(root)
-        return scroll
+        view.add_widget(scroll)
+        return view
     def save_ex(self,cid,name,img,e):
         if not name.strip(): return
-        self.db.run('UPDATE exercises SET name=?,image=? WHERE id=?',(name.strip(),img if os.path.isfile(img) else None,e['id'])) if e else self.db.run('INSERT INTO exercises(category_id,name,image) VALUES(?,?,?)',(cid,name.strip(),img if os.path.isfile(img) else None)); self.refresh()
+        image=img if os.path.isfile(img) else None
+        if e:
+            self.db.run('UPDATE exercises SET name=?,image=? WHERE id=?',(name.strip(),image,e['id']))
+        else:
+            self.db.run('INSERT INTO exercises(category_id,name,image) VALUES(?,?,?)',(cid,name.strip(),image))
+        self.close_modal()
+        self.selected_category_id=cid
+        self.refresh()
     def entry(self,eid,v):
         try: date.fromisoformat(v[0]); self.db.run('INSERT INTO entries(exercise_id,workout_date,weight,sets,reps) VALUES(?,?,?,?,?)',(eid,v[0],float(v[1]),int(v[2]),int(v[3]))); self.msg('Запись сохранена')
         except ValueError:self.msg('Проверьте значения')
