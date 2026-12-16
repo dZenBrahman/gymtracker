@@ -1,8 +1,12 @@
 import os, shutil, sqlite3
+from calendar import monthrange
 from datetime import date, timedelta
+from io import BytesIO
+from pathlib import Path
 from uuid import uuid4
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.effects.scroll import ScrollEffect
 from kivy.logger import Logger
 from kivy.metrics import dp
 from kivy.utils import platform
@@ -27,18 +31,54 @@ class DB:
 
 class Gym(App):
     IMAGE_REQUEST = 701
+    EXPORT_REQUEST = 702
 
     def build(self):
         self.db=DB(os.path.join(self.user_data_dir,'gym.sqlite3'))
         self.selected_category_id=None
         root=BoxLayout(orientation='vertical',padding=dp(8),spacing=dp(6))
-        scroll=ScrollView(do_scroll_x=False)
+        self.category_root=root
+        scroll=ScrollView(do_scroll_x=False, always_overscroll=False, effect_cls=ScrollEffect)
         self.category_list=BoxLayout(orientation='vertical',size_hint_y=None,spacing=dp(6))
         self.category_list.bind(minimum_height=self.category_list.setter('height'))
         scroll.add_widget(self.category_list)
         root.add_widget(scroll)
         self.refresh()
         return root
+
+    def on_start(self):
+        if platform == 'android':
+            from kivy.core.window import Window
+
+            update = Clock.create_trigger(self.update_android_inset, 0)
+            Window.bind(size=update)
+            update()
+
+    def on_resume(self):
+        if platform == 'android':
+            Clock.schedule_once(self.update_android_inset)
+
+    def update_android_inset(self, _dt):
+        from android.config import ACTIVITY_CLASS_NAME
+        from jnius import autoclass
+
+        activity = autoclass(ACTIVITY_CLASS_NAME)
+        surface = activity.getSurface()
+        if surface is None:
+            return
+        insets = surface.getRootWindowInsets()
+        if insets is None:
+            return
+        if surface.getHeight():
+            location = [0, 0]
+            surface.getLocationOnScreen(location)
+            safe_top = insets.getSystemWindowInsetTop()
+            cutout = insets.getDisplayCutout()
+            if cutout is not None:
+                safe_top = max(safe_top, cutout.getSafeInsetTop())
+            overlap = max(0, safe_top - location[1])
+            scale = self.category_root.height / surface.getHeight()
+            self.category_root.padding = (dp(8), dp(8) + overlap * scale, dp(8), dp(8))
 
     def on_pause(self):
         return platform == 'android'
@@ -117,7 +157,11 @@ class Gym(App):
         if e:
             last=Label(size_hint_y=None,height=dp(32))
             root.add_widget(last)
-            fields=[self.inp('Дата',date.today().isoformat()),self.inp('Вес','0'),
+            date_field=self.inp('Дата',date.today().isoformat())
+            calendar_button=Button(text='Календарь', size_hint_x=None, width=dp(94))
+            calendar_button.bind(on_release=lambda *_: self.calendar_popup(date_field.field))
+            date_field.add_widget(calendar_button)
+            fields=[date_field,self.inp('Вес','0'),
                     self.inp('Подходы','3'),self.inp('Повторы','10')]
             for field in fields:
                 root.add_widget(field)
@@ -177,6 +221,57 @@ class Gym(App):
 
         Clock.schedule_once(finish, 3)
     def et(self,r): return f"{r['weight']} кг · {r['sets']} × {r['reps']}"
+    def calendar_popup(self, target):
+        try:
+            selected = date.fromisoformat(target.text)
+        except ValueError:
+            selected = date.today()
+        state = {'year': selected.year, 'month': selected.month}
+        box = BoxLayout(orientation='vertical', padding=dp(8), spacing=dp(5))
+        toolbar = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(4))
+        previous = Button(text='‹')
+        title = Label()
+        following = Button(text='›')
+        toolbar.add_widget(previous); toolbar.add_widget(title); toolbar.add_widget(following)
+        days = GridLayout(cols=7, spacing=dp(2), size_hint_y=None)
+        days.bind(minimum_height=days.setter('height'))
+        scroll = ScrollView(do_scroll_x=False, always_overscroll=False)
+        scroll.add_widget(days)
+        box.add_widget(toolbar)
+        box.add_widget(scroll)
+        popup = Popup(title='Выберите дату', content=box, size_hint=(.94, .8))
+
+        def render(*_):
+            days.clear_widgets()
+            title.text = f'{state["year"]:04d}-{state["month"]:02d}'
+            for name in ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'):
+                days.add_widget(Label(text=name, size_hint_y=None, height=dp(28)))
+            first = date(state['year'], state['month'], 1).weekday()
+            for _ in range(first):
+                days.add_widget(Label(text='', size_hint_y=None, height=dp(38)))
+            for number in range(1, monthrange(state['year'], state['month'])[1] + 1):
+                button = Button(text=str(number), size_hint_y=None, height=dp(38))
+                button.bind(on_release=lambda _, day=number: choose(day))
+                days.add_widget(button)
+
+        def choose(day):
+            target.text = date(state['year'], state['month'], day).isoformat()
+            popup.dismiss()
+
+        def shift(delta):
+            if (state['year'], state['month'], delta) in ((1, 1, -1), (9999, 12, 1)):
+                return
+            state['month'] += delta
+            if state['month'] == 0:
+                state['month'], state['year'] = 12, state['year'] - 1
+            elif state['month'] == 13:
+                state['month'], state['year'] = 1, state['year'] + 1
+            render()
+
+        previous.bind(on_release=lambda *_: shift(-1))
+        following.bind(on_release=lambda *_: shift(1))
+        render(); popup.open()
+        return popup
     def grid(self):
         root=BoxLayout(orientation='vertical',padding=dp(7),spacing=dp(5))
         root.add_widget(self.back_toolbar())
@@ -201,7 +296,12 @@ class Gym(App):
         ex_scroll=ScrollView(size_hint_y=None,height=dp(180),do_scroll_x=False,bar_width=dp(6))
         ex_scroll.add_widget(checks); root.add_widget(ex_scroll)
         apply=Button(text='Применить фильтр',size_hint_y=None,height=dp(44))
-        root.add_widget(apply)
+        actions=BoxLayout(size_hint_y=None,height=dp(44),spacing=dp(6))
+        export=Button(text='Экспорт всех записей XLS')
+        export.bind(on_release=lambda *_: self.export_xls())
+        actions.add_widget(apply)
+        actions.add_widget(export)
+        root.add_widget(actions)
         out=GridLayout(cols=1,size_hint=(None,None))
         out.bind(minimum_height=out.setter('height'))
         table_scroll=ScrollView(do_scroll_x=True,do_scroll_y=True,bar_width=dp(8),
@@ -237,6 +337,137 @@ class Gym(App):
         if out.parent:
             out.parent.scroll_x=0
             out.parent.scroll_y=1
+
+    def records_xls(self):
+        import xlwt
+
+        rows = self.db.q('''SELECT c.name AS category, x.name AS exercise,
+                   e.workout_date, e.weight, e.sets, e.reps
+                   FROM entries e JOIN exercises x ON x.id=e.exercise_id
+                   JOIN categories c ON c.id=x.category_id
+                   ORDER BY e.workout_date, c.name, x.name, e.id''')
+        headings = ('Категория', 'Упражнение', 'Дата', 'Вес, кг', 'Подходы', 'Повторы')
+        book = xlwt.Workbook()
+        header = xlwt.easyxf('font: bold on')
+        for offset in range(0, max(1, len(rows)), 65535):
+            sheet = book.add_sheet(f'Записи {offset // 65535 + 1}')
+            for column, (title, width) in enumerate(zip(headings, (24, 32, 14, 12, 12, 12))):
+                sheet.write(0, column, title, header)
+                sheet.col(column).width = width * 256
+            for index, row in enumerate(rows[offset:offset + 65535], 1):
+                for column, value in enumerate(row):
+                    sheet.write(index, column, value)
+        stream = BytesIO()
+        book.save(stream)
+        return stream.getvalue()
+
+    def export_xls(self):
+        if getattr(self, '_export_pending', False):
+            return
+        try:
+            payload = self.records_xls()
+        except Exception:
+            Logger.exception('XLS: Could not create workbook')
+            self.msg('Не удалось подготовить XLS')
+            return
+
+        name = f'gym_records_{date.today().isoformat()}.xls'
+        if platform == 'android':
+            self.export_android(name, payload)
+            return
+
+        content = BoxLayout(orientation='vertical', spacing=dp(5))
+        chooser = FileChooserListView(path=str(Path.home()), dirselect=True)
+        content.add_widget(chooser)
+        filename = TextInput(text=name, multiline=False, size_hint_y=None, height=dp(42))
+        content.add_widget(filename)
+        button = Button(text='Сохранить XLS', size_hint_y=None, height=dp(44))
+        content.add_widget(button)
+        dialog = Popup(title='Куда сохранить XLS', content=content, size_hint=(.94,.9))
+
+        def save(_button):
+            chosen = filename.text.strip()
+            if not chosen or Path(chosen).name != chosen or chosen in {'.', '..'}:
+                self.msg('Введите имя файла')
+                return
+            if not chosen.lower().endswith('.xls'):
+                chosen += '.xls'
+            path = Path(chooser.path) / chosen
+            try:
+                with path.open('xb') as stream:
+                    try:
+                        stream.write(payload)
+                        stream.flush()
+                    except OSError:
+                        path.unlink(missing_ok=True)
+                        raise
+            except FileExistsError:
+                self.msg('Файл уже существует. Выберите другое имя.')
+                return
+            except OSError:
+                Logger.exception('XLS: Could not write desktop file')
+                self.msg('Не удалось сохранить XLS')
+                return
+            dialog.dismiss()
+            self.msg('Файл XLS сохранён')
+
+        button.bind(on_release=save)
+        dialog.open()
+
+    def export_android(self, name, payload):
+        from android import activity
+        from android.config import ACTIVITY_CLASS_NAME
+        from android.runnable import Runnable
+        from jnius import autoclass
+
+        current_activity = autoclass(ACTIVITY_CLASS_NAME).mActivity
+        Intent = autoclass('android.content.Intent')
+        result_ok = autoclass('android.app.Activity').RESULT_OK
+
+        def finish(result, data):
+            activity.unbind(on_activity_result=on_result)
+            self._export_pending = False
+            if result is None:
+                self.msg('Не удалось открыть окно сохранения XLS')
+                return
+            if result != result_ok:
+                return
+            try:
+                uri = data.getData() if data is not None else None
+                if uri is None:
+                    raise OSError('No export destination')
+                descriptor = current_activity.getContentResolver().openFileDescriptor(uri, 'wt')
+                if descriptor is None:
+                    raise OSError('Could not open export destination')
+                try:
+                    with os.fdopen(os.dup(descriptor.getFd()), 'wb') as stream:
+                        stream.write(payload)
+                finally:
+                    descriptor.close()
+            except Exception:
+                Logger.exception('XLS: Could not write Android document')
+                self.msg('Не удалось сохранить XLS')
+            else:
+                self.msg('Файл XLS сохранён')
+
+        def on_result(request_code, result, data):
+            if request_code == self.EXPORT_REQUEST:
+                Clock.schedule_once(lambda _dt: finish(result, data))
+
+        def launch():
+            try:
+                intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.setType('application/vnd.ms-excel')
+                intent.putExtra(Intent.EXTRA_TITLE, name)
+                current_activity.startActivityForResult(intent, self.EXPORT_REQUEST)
+            except Exception:
+                Logger.exception('XLS: Could not open Android document picker')
+                Clock.schedule_once(lambda _dt: finish(None, None))
+
+        activity.bind(on_activity_result=on_result)
+        self._export_pending = True
+        Runnable(launch)()
     def choose(self,label,preview=None):
         if platform == 'android':
             self.choose_android(label,preview)

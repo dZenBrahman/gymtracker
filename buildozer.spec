@@ -6,7 +6,7 @@ version = 0.2.8
 source.dir = .
 source.include_exts = py,png,jpg,jpeg,webp,kv
 source.exclude_dirs = .gymvenv,tools,tests,.buildozer-global,.build-tools,__pycache__,main.onefile-build,main.dist,main.build,main.installer-build,.git,.gitignore,.claude,.codex,.agents,AGENTS.md,AUTOPILOT-GOAL.md,CLAUDE.md
-requirements = python3==3.11.16,hostpython3==3.11.16,kivy==2.3.1,openssl,sqlite3,pyjnius,android,filetype
+requirements = python3==3.11.16,hostpython3==3.11.16,kivy==2.3.1,openssl,sqlite3,pyjnius,android,filetype,xlwt==1.3.0
 orientation = portrait
 fullscreen = 0
 android.api = 36

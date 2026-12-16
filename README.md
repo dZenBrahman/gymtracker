@@ -28,7 +28,7 @@ deactivate
 ### 2.1. Python-пакеты
 
 ```bash
-pip install kivy
+pip install kivy xlwt==1.3.0
 pip install buildozer
 pip install python-for-android
 ```
@@ -142,3 +142,5 @@ python -m nuitka --mode=onefile \
 
 # Запуск скрипта без компиляции
 KIVY_HOME=/tmp/kivy-home python main.py
+
+В разделе «Сетка» кнопка «Экспорт всех записей XLS» сохраняет полную историю тренировок. На Android папка выбирается в системном диалоге сохранения.
