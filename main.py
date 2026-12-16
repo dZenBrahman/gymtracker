@@ -1,3 +1,5 @@
+# nuitka-project: --include-package=xlwt
+
 import os, shutil, sqlite3
 from calendar import monthrange
 from datetime import date, timedelta
@@ -20,6 +22,7 @@ from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.checkbox import CheckBox
+import xlwt
 
 class DB:
     def __init__(self, path):
@@ -339,8 +342,6 @@ class Gym(App):
             out.parent.scroll_y=1
 
     def records_xls(self):
-        import xlwt
-
         rows = self.db.q('''SELECT c.name AS category, x.name AS exercise,
                    e.workout_date, e.weight, e.sets, e.reps
                    FROM entries e JOIN exercises x ON x.id=e.exercise_id

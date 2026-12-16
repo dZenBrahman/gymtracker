@@ -88,10 +88,16 @@ sudo apt install -y openjdk-17-jdk zlib1g-dev libffi-dev libssl-dev
 
 ### 4.1. Установка
 
+Установите зависимости в окружение, из которого запускаете Nuitka.
+
 ```bash
-pip install nuitka
+source .gymvenv/bin/activate
+python -m pip install kivy==2.3.2 xlwt==1.3.0 nuitka
+python -c "import xlwt"
 sudo apt install patchelf
 ```
+
+Nuitka включает `xlwt` по настройке в `main.py`. Если старый бинарник выдаёт `No module named 'xlwt'`, пересоберите его после установки зависимостей.
 
 ### 4.2. Компиляция для тестирования (`standalone`)
 
