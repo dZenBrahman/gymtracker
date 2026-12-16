@@ -18,10 +18,10 @@ sudo apt install -y openjdk-17-jdk zlib1g-dev libffi-dev libssl-dev
 pip install nuitka
 
 Компиляция для тестирования
-python -m nuitka --mode=standalone --product-name=MyGym --product-version=0.21 --company-name=Vanhohenheim --linux-create-installer main.py
+python -m nuitka --mode=standalone --product-name=MyGym --product-version=0.30 --company-name=Vanhohenheim --linux-create-installer main.py
 
 Компиляция в продакшен
-python -m nuitka --mode=onefile --product-name=MyGym --product-version=0.21 --company-name=Vanhohenheim --output-filename=gymtraker_v0.21 main.py
+python -m nuitka --mode=onefile --product-name=MyGym --product-version=0.30 --company-name=Vanhohenheim --output-filename=gymtraker_v0.21 main.py
 
 Доп пакеты для nuitka
 sudo apt install patchelf
