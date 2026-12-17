@@ -300,7 +300,7 @@ class Gym(App):
         ex_scroll.add_widget(checks); root.add_widget(ex_scroll)
         apply=Button(text='Применить фильтр',size_hint_y=None,height=dp(44))
         actions=BoxLayout(size_hint_y=None,height=dp(44),spacing=dp(6))
-        export=Button(text='Экспорт всех записей XLS')
+        export=Button(text='Экспорт в XLS')
         export.bind(on_release=lambda *_: self.export_xls())
         actions.add_widget(apply)
         actions.add_widget(export)
